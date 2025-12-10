@@ -1,0 +1,528 @@
+{% extends "base.html" %}
+
+{% block title %}数据分析 - 个人账单管理系统{% endblock %}
+{% block page_title %}数据分析{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tabs {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 30px;
+        border-bottom: 2px solid #e0e0e0;
+    }
+    
+    .tab {
+        padding: 12px 24px;
+        background: transparent;
+        border: none;
+        cursor: pointer;
+        font-size: 1.1em;
+        color: #666;
+        border-bottom: 3px solid transparent;
+        transition: all 0.3s;
+    }
+    
+    .tab:hover {
+        color: #667eea;
+    }
+    
+    .tab.active {
+        color: #667eea;
+        border-bottom-color: #667eea;
+        font-weight: bold;
+    }
+    
+    .tab-content {
+        display: none;
+    }
+    
+    .tab-content.active {
+        display: block;
+    }
+    
+    .chart-container {
+        margin-bottom: 30px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+    }
+    
+    .chart-title {
+        font-size: 1.3em;
+        color: #333;
+        margin-bottom: 15px;
+    }
+    
+    .chart {
+        width: 100%;
+        height: 500px;
+    }
+    
+    .loading {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+        font-size: 1.2em;
+    }
+    
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+    
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 10px;
+        text-align: center;
+    }
+    
+    .stat-value {
+        font-size: 2em;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+    
+    .stat-label {
+        font-size: 0.9em;
+        opacity: 0.9;
+    }
+    
+    .filter-panel {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .filter-row {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        margin-bottom: 15px;
+        flex-wrap: wrap;
+    }
+    
+    .filter-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    
+    .filter-label {
+        font-size: 0.9em;
+        color: #666;
+        font-weight: bold;
+    }
+    
+    .filter-input, .filter-select {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 5px;
+        font-size: 1em;
+        min-width: 150px;
+    }
+    
+    .btn-primary {
+        padding: 10px 24px;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 1em;
+        transition: background 0.3s;
+    }
+    
+    .btn-primary:hover {
+        background: #764ba2;
+    }
+    
+    .comparison-result {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+    
+    .result-card {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        text-align: center;
+    }
+    
+    .result-title {
+        font-size: 1.1em;
+        color: #666;
+        margin-bottom: 10px;
+    }
+    
+    .result-value {
+        font-size: 2em;
+        font-weight: bold;
+        color: #667eea;
+        margin: 10px 0;
+    }
+    
+    .result-change {
+        font-size: 1.2em;
+        font-weight: bold;
+        margin-top: 10px;
+    }
+    
+    .result-change.positive {
+        color: #dc3545;
+    }
+    
+    .result-change.negative {
+        color: #28a745;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="loading" id="loading">正在加载数据...</div>
+
+<div id="content" style="display: none;">
+    <div class="stats-grid" id="statsGrid"></div>
+    
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('compare')">时间对比分析</button>
+        <button class="tab" onclick="switchTab('kline')">时间线趋势</button>
+        <button class="tab" onclick="switchTab('category')">支出类别分布</button>
+        <button class="tab" onclick="switchTab('account')">账户使用分布</button>
+    </div>
+    
+    <!-- 标签页1: 时间对比分析 -->
+    <div id="tab-compare" class="tab-content active">
+        <div class="filter-panel">
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label class="filter-label">对比类型</label>
+                    <select id="compareType" class="filter-select" onchange="updateCompareInputs()">
+                        <option value="yoy">同比（年对比）</option>
+                        <option value="mom">环比（月对比）</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group" id="period1Group">
+                    <label class="filter-label" id="period1Label">第一个时期</label>
+                    <input type="text" id="period1" class="filter-input" placeholder="例如: 2020 或 2020-12">
+                </div>
+                
+                <div class="filter-group" id="period2Group">
+                    <label class="filter-label" id="period2Label">第二个时期</label>
+                    <input type="text" id="period2" class="filter-input" placeholder="例如: 2021 或 2021-01">
+                </div>
+            </div>
+            
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label class="filter-label">时间范围筛选（可选）</label>
+                    <select id="timeRangeFilter" class="filter-select">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+                
+                <div class="filter-group">
+                    <label class="filter-label">支出大类筛选（可选）</label>
+                    <select id="categoryFilter" class="filter-select">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+                
+                <button class="btn-primary" onclick="performComparison()">开始对比</button>
+            </div>
+        </div>
+        
+        <div id="comparisonResult"></div>
+    </div>
+    
+    <!-- 标签页2: 时间线趋势 -->
+    <div id="tab-kline" class="tab-content">
+        <div class="filter-panel">
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label class="filter-label">时间粒度</label>
+                    <select id="klineGranularity" class="filter-select" onchange="renderKlineChart()">
+                        <option value="day">按天</option>
+                        <option value="5day">按5日</option>
+                        <option value="month">按月</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <div class="chart-container">
+            <div class="chart-title">支出趋势K线图</div>
+            <div id="klineChart" class="chart"></div>
+        </div>
+    </div>
+    
+    <!-- 标签页3: 支出类别分布 -->
+    <div id="tab-category" class="tab-content">
+        <div class="chart-container">
+            <div class="chart-title">支出类别分布</div>
+            <div id="categoryChart" class="chart"></div>
+        </div>
+    </div>
+    
+    <!-- 标签页4: 账户使用分布 -->
+    <div id="tab-account" class="tab-content">
+        <div class="chart-container">
+            <div class="chart-title">账户使用分布</div>
+            <div id="accountChart" class="chart"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.plot.ly/plotly-2.26.0.min.js"></script>
+<script>
+    let globalData = null;
+    
+    // 标签页切换
+    function switchTab(tabName) {
+        // 切换标签按钮状态
+        document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        // 切换内容区域
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        document.getElementById('tab-' + tabName).classList.add('active');
+    }
+    
+    async function loadData() {
+        try {
+            const response = await fetch('/api/statistics');
+            const data = await response.json();
+            globalData = data;
+            
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('content').style.display = 'block';
+            
+            renderStats(data);
+            populateFilters(data);
+            renderCategoryChart(data.category);
+            renderAccountChart(data.account);
+            renderKlineChart();
+        } catch (error) {
+            document.getElementById('loading').innerHTML = '加载数据失败: ' + error.message;
+        }
+    }
+    
+    function renderStats(data) {
+        const statsGrid = document.getElementById('statsGrid');
+        
+        const totalAmount = data.daily ? data.daily.reduce((sum, item) => sum + parseFloat(item.total_amount), 0) : 0;
+        const totalCount = data.daily ? data.daily.reduce((sum, item) => sum + item.count, 0) : 0;
+        const avgDaily = data.daily && data.daily.length > 0 ? totalAmount / data.daily.length : 0;
+        
+        statsGrid.innerHTML = `
+            <div class="stat-card">
+                <div class="stat-label">总支出</div>
+                <div class="stat-value">¥${totalAmount.toFixed(2)}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">总笔数</div>
+                <div class="stat-value">${totalCount}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">日均支出</div>
+                <div class="stat-value">¥${avgDaily.toFixed(2)}</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">数据天数</div>
+                <div class="stat-value">${data.daily ? data.daily.length : 0}</div>
+            </div>
+        `;
+    }
+    
+    function populateFilters(data) {
+        // 填充时间范围筛选
+        const timeRangeFilter = document.getElementById('timeRangeFilter');
+        const timeRanges = [...new Set(data.filters.time_ranges)];
+        timeRanges.forEach(range => {
+            const option = document.createElement('option');
+            option.value = range;
+            option.textContent = range;
+            timeRangeFilter.appendChild(option);
+        });
+        
+        // 填充支出大类筛选
+        const categoryFilter = document.getElementById('categoryFilter');
+        const categories = [...new Set(data.filters.categories)];
+        categories.forEach(cat => {
+            const option = document.createElement('option');
+            option.value = cat;
+            option.textContent = cat;
+            categoryFilter.appendChild(option);
+        });
+    }
+    
+    function updateCompareInputs() {
+        const compareType = document.getElementById('compareType').value;
+        const period1Label = document.getElementById('period1Label');
+        const period2Label = document.getElementById('period2Label');
+        const period1 = document.getElementById('period1');
+        const period2 = document.getElementById('period2');
+        
+        if (compareType === 'yoy') {
+            period1Label.textContent = '第一个年份/月份';
+            period2Label.textContent = '第二个年份/月份';
+            period1.placeholder = '例如: 2020 或 2020-12';
+            period2.placeholder = '例如: 2021 或 2021-12';
+        } else {
+            period1Label.textContent = '第一个月份';
+            period2Label.textContent = '第二个月份';
+            period1.placeholder = '例如: 2020-11';
+            period2.placeholder = '例如: 2020-12';
+        }
+    }
+    
+    async function performComparison() {
+        const compareType = document.getElementById('compareType').value;
+        const period1 = document.getElementById('period1').value.trim();
+        const period2 = document.getElementById('period2').value.trim();
+        const timeRange = document.getElementById('timeRangeFilter').value;
+        const category = document.getElementById('categoryFilter').value;
+        
+        if (!period1 || !period2) {
+            alert('请输入两个时期进行对比');
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/compare', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    compare_type: compareType,
+                    period1: period1,
+                    period2: period2,
+                    time_range: timeRange,
+                    category: category
+                })
+            });
+            
+            const result = await response.json();
+            displayComparisonResult(result, period1, period2, compareType);
+        } catch (error) {
+            alert('对比失败: ' + error.message);
+        }
+    }
+    
+    function displayComparisonResult(result, period1, period2, compareType) {
+        const resultDiv = document.getElementById('comparisonResult');
+        
+        const amount1 = parseFloat(result.period1_amount);
+        const amount2 = parseFloat(result.period2_amount);
+        const diff = amount2 - amount1;
+        const diffPercent = amount1 !== 0 ? ((diff / amount1) * 100) : 0;
+        const changeClass = diff >= 0 ? 'positive' : 'negative';
+        const changeSymbol = diff >= 0 ? '↑' : '↓';
+        const compareTypeName = compareType === 'yoy' ? '同比' : '环比';
+        
+        resultDiv.innerHTML = `
+            <div class="comparison-result">
+                <div class="result-card">
+                    <div class="result-title">${period1}</div>
+                    <div class="result-value">¥${amount1.toFixed(2)}</div>
+                    <div style="color: #999;">${result.period1_count} 笔</div>
+                </div>
+                <div class="result-card">
+                    <div class="result-title">${period2}</div>
+                    <div class="result-value">¥${amount2.toFixed(2)}</div>
+                    <div style="color: #999;">${result.period2_count} 笔</div>
+                </div>
+                <div class="result-card">
+                    <div class="result-title">${compareTypeName}变化</div>
+                    <div class="result-change ${changeClass}">
+                        ${changeSymbol} ¥${Math.abs(diff).toFixed(2)}
+                    </div>
+                    <div class="result-change ${changeClass}">
+                        ${diffPercent >= 0 ? '+' : ''}${diffPercent.toFixed(2)}%
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+    
+    async function renderKlineChart() {
+        const granularity = document.getElementById('klineGranularity').value;
+        
+        try {
+            const response = await fetch('/api/kline?granularity=' + granularity);
+            const data = await response.json();
+            
+            const trace = {
+                x: data.map(item => item.date),
+                y: data.map(item => parseFloat(item.total_amount)),
+                type: 'scatter',
+                mode: 'lines+markers',
+                name: '支出金额',
+                line: { color: '#667eea', width: 2 },
+                marker: { size: 6 },
+                fill: 'tozeroy',
+                fillcolor: 'rgba(102, 126, 234, 0.1)'
+            };
+            
+            const layout = {
+                xaxis: { title: '日期' },
+                yaxis: { title: '支出金额 (元)' },
+                hovermode: 'closest'
+            };
+            
+            Plotly.newPlot('klineChart', [trace], layout, {responsive: true});
+        } catch (error) {
+            console.error('加载K线图失败:', error);
+        }
+    }
+    
+    function renderCategoryChart(category) {
+        const trace = {
+            labels: category.map(item => item.category_major),
+            values: category.map(item => parseFloat(item.total_amount)),
+            type: 'pie',
+            hole: 0.4,
+            textinfo: 'label+percent',
+            textposition: 'outside'
+        };
+        
+        const layout = {
+            showlegend: true,
+            height: 500
+        };
+        
+        Plotly.newPlot('categoryChart', [trace], layout, {responsive: true});
+    }
+    
+    function renderAccountChart(account) {
+        const trace = {
+            x: account.map(item => item.account),
+            y: account.map(item => parseFloat(item.total_amount)),
+            type: 'bar',
+            marker: { color: '#667eea' }
+        };
+        
+        const layout = {
+            xaxis: { title: '账户' },
+            yaxis: { title: '支出金额 (元)' },
+            height: 500
+        };
+        
+        Plotly.newPlot('accountChart', [trace], layout, {responsive: true});
+    }
+    
+    // 页面加载时获取数据
+    loadData();
+</script>
+{% endblock %}

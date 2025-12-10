@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}上传账单 - 个人账单管理系统{% endblock %}
+{% block page_title %}上传账单{% endblock %}
+
+{% block extra_css %}
+<style>
+    .upload-area {
+        border: 3px dashed #667eea;
+        border-radius: 10px;
+        padding: 60px 20px;
+        text-align: center;
+        background: #f8f9ff;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+    
+    .upload-area:hover {
+        border-color: #764ba2;
+        background: #f0f2ff;
+    }
+    
+    .upload-area.dragover {
+        border-color: #764ba2;
+        background: #e8ebff;
+    }
+    
+    .upload-icon {
+        font-size: 4em;
+        color: #667eea;
+        margin-bottom: 20px;
+    }
+    
+    .upload-text {
+        font-size: 1.2em;
+        color: #666;
+        margin-bottom: 10px;
+    }
+    
+    .upload-hint {
+        color: #999;
+        font-size: 0.9em;
+    }
+    
+    #fileInput {
+        display: none;
+    }
+    
+    .file-list {
+        margin-top: 20px;
+    }
+    
+    .file-item {
+        padding: 10px;
+        background: #f8f9fa;
+        border-radius: 5px;
+        margin-bottom: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .btn {
+        padding: 12px 30px;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 5px;
+        font-size: 1em;
+        cursor: pointer;
+        transition: background 0.3s;
+        margin-top: 20px;
+    }
+    
+    .btn:hover {
+        background: #764ba2;
+    }
+    
+    .btn:disabled {
+        background: #ccc;
+        cursor: not-allowed;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<form id="uploadForm" method="POST" action="{{ url_for('upload_file') }}" enctype="multipart/form-data">
+    <div class="upload-area" id="uploadArea">
+        <div class="upload-icon">📁</div>
+        <div class="upload-text">点击或拖拽Excel文件到这里</div>
+        <div class="upload-hint">支持 .xlsx 和 .xls 格式，可同时上传多个文件</div>
+        <input type="file" id="fileInput" name="files[]" multiple accept=".xlsx,.xls">
+    </div>
+    
+    <div class="file-list" id="fileList"></div>
+    
+    <div style="text-align: center;">
+        <button type="submit" class="btn" id="uploadBtn" disabled>开始上传</button>
+    </div>
+</form>
+
+<script>
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const fileList = document.getElementById('fileList');
+    const uploadBtn = document.getElementById('uploadBtn');
+    let selectedFiles = [];
+    
+    uploadArea.addEventListener('click', () => fileInput.click());
+    
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+    
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('dragover');
+    });
+    
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+    
+    fileInput.addEventListener('change', (e) => {
+        handleFiles(e.target.files);
+    });
+    
+    function handleFiles(files) {
+        selectedFiles = Array.from(files);
+        displayFiles();
+        uploadBtn.disabled = selectedFiles.length === 0;
+    }
+    
+    function displayFiles() {
+        fileList.innerHTML = '';
+        selectedFiles.forEach((file, index) => {
+            const fileItem = document.createElement('div');
+            fileItem.className = 'file-item';
+            fileItem.innerHTML = `
+                <span>📄 ${file.name} (${(file.size / 1024).toFixed(2)} KB)</span>
+                <button type="button" onclick="removeFile(${index})" style="background: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer;">删除</button>
+            `;
+            fileList.appendChild(fileItem);
+        });
+    }
+    
+    function removeFile(index) {
+        selectedFiles.splice(index, 1);
+        
+        const dt = new DataTransfer();
+        selectedFiles.forEach(file => dt.items.add(file));
+        fileInput.files = dt.files;
+        
+        displayFiles();
+        uploadBtn.disabled = selectedFiles.length === 0;
+    }
+</script>
+{% endblock %}
