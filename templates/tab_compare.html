@@ -1,0 +1,67 @@
+<!-- 标签页1: 时间对比分析 -->
+<div id="tab-compare" class="tab-content active">
+    <div class="filter-panel">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label class="filter-label">对比类型</label>
+                <select id="compareType" class="filter-select" onchange="updateCompareInputs()">
+                    <option value="yoy">同比（年对比）</option>
+                    <option value="mom">环比（月对比）</option>
+                </select>
+            </div>
+            
+            <div class="filter-group" id="period1Group">
+                <label class="filter-label" id="period1Label">第一个时期</label>
+                <input type="text" id="period1" class="filter-input" placeholder="例如: 2020 或 2020-12">
+            </div>
+            
+            <div class="filter-group" id="period2Group">
+                <label class="filter-label" id="period2Label">第二个时期</label>
+                <input type="text" id="period2" class="filter-input" placeholder="例如: 2021 或 2021-01">
+            </div>
+        </div>
+        
+        <div class="filter-row">
+            <div class="filter-group">
+                <label class="filter-label">时间范围筛选（可选）</label>
+                <select id="timeRangeFilter" class="filter-select">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            
+            <div class="filter-group">
+                <label class="filter-label">支出大类筛选（可选）</label>
+                <select id="categoryFilter" class="filter-select">
+                    <option value="">全部</option>
+                </select>
+            </div>
+            
+            <button class="btn-primary" onclick="performComparison()">开始对比</button>
+        </div>
+    </div>
+    
+    <div id="comparisonResult"></div>
+    
+    <!-- 大类小类对比 -->
+    <div id="categoryComparison" style="display: none;">
+        <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">支出类别对比</h3>
+        <div class="category-comparison">
+            <div class="period-column">
+                <div class="period-header" id="period1Header"></div>
+                <div id="period1Categories"></div>
+            </div>
+            <div class="period-column">
+                <div class="period-header" id="period2Header"></div>
+                <div id="period2Categories"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 日趋势对比 -->
+    <div id="trendComparison" style="display: none;">
+        <div class="trend-chart-container">
+            <div class="trend-chart-title">收支趋势对比</div>
+            <div id="trendChart" class="chart"></div>
+        </div>
+    </div>
+</div>

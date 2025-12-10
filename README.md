@@ -103,18 +103,34 @@ Excel文件应包含以下列（按顺序）：
 
 ```
 .
-├── app.py              # Flask应用主文件
-├── config.py           # 配置文件
-├── db.py              # 数据库操作
-├── excel_parser.py    # Excel解析模块
-├── database.sql       # 数据库建表SQL
-├── requirements.txt   # Python依赖
-├── templates/         # HTML模板
-│   ├── base.html     # 基础模板
-│   ├── upload.html   # 上传页面
-│   └── dashboard.html # 数据分析页面
-└── uploads/          # 临时上传文件夹（自动创建）
+├── app.py                      # Flask应用主文件
+├── config.py                   # 配置文件
+├── db.py                       # 数据库操作
+├── excel_parser.py             # Excel解析模块
+├── database.sql                # 数据库建表SQL
+├── requirements.txt            # Python依赖
+├── templates/                  # HTML模板
+│   ├── base.html              # 基础模板
+│   ├── upload.html            # 上传页面
+│   ├── dashboard.html         # 数据分析主页面
+│   ├── dashboard_styles.html  # Dashboard样式
+│   ├── dashboard_scripts.html # Dashboard脚本
+│   ├── tab_compare.html       # 时间对比分析标签页
+│   ├── tab_kline.html         # 时间线趋势标签页
+│   ├── tab_category.html      # 支出类别分布标签页
+│   └── tab_account.html       # 账户使用分布标签页
+└── uploads/                    # 临时上传文件夹（自动创建）
 ```
+
+### 模板文件说明
+
+Dashboard页面采用模块化设计，拆分为多个独立文件：
+- **dashboard.html**: 主入口，负责整体布局
+- **dashboard_styles.html**: 集中管理所有CSS样式
+- **dashboard_scripts.html**: 集中管理所有JavaScript代码
+- **tab_*.html**: 各个功能标签页的独立HTML结构
+
+详细说明请参考 [FILE_STRUCTURE.md](FILE_STRUCTURE.md)
 
 ## 技术栈
 

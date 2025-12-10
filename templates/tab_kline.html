@@ -1,0 +1,20 @@
+<!-- 标签页2: 时间线趋势 -->
+<div id="tab-kline" class="tab-content">
+    <div class="filter-panel">
+        <div class="filter-row">
+            <div class="filter-group">
+                <label class="filter-label">时间粒度</label>
+                <select id="klineGranularity" class="filter-select" onchange="renderKlineChart()">
+                    <option value="day">按天</option>
+                    <option value="5day">按5日</option>
+                    <option value="month">按月</option>
+                </select>
+            </div>
+        </div>
+    </div>
+    
+    <div class="chart-container">
+        <div class="chart-title">支出趋势K线图</div>
+        <div id="klineChart" class="chart"></div>
+    </div>
+</div>
