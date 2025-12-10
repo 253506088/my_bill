@@ -265,5 +265,153 @@ def get_kline_data():
     finally:
         connection.close()
 
+@app.route('/api/compare/categories', methods=['POST'])
+def compare_categories():
+    """时间对比 - 按大类和小类统计"""
+    data = request.get_json()
+    period1 = data.get('period1')
+    period2 = data.get('period2')
+    
+    logger.info(f"类别对比请求: period1={period1}, period2={period2}")
+    
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            # 判断是年份还是月份
+            if '-' in period1:
+                period1_condition = f"DATE_FORMAT(transaction_time, '%Y-%m') = '{period1}'"
+                period2_condition = f"DATE_FORMAT(transaction_time, '%Y-%m') = '{period2}'"
+            else:
+                period1_condition = f"YEAR(transaction_time) = {period1}"
+                period2_condition = f"YEAR(transaction_time) = {period2}"
+            
+            # 查询第一个时期的大类和小类
+            sql1 = f"""
+                SELECT 
+                    category_major,
+                    category_minor,
+                    SUM(amount) as total_amount,
+                    COUNT(*) as count
+                FROM bill_records
+                WHERE transaction_time IS NOT NULL 
+                    AND category_major IS NOT NULL 
+                    AND category_major != ''
+                    AND {period1_condition}
+                GROUP BY category_major, category_minor
+                ORDER BY category_major, total_amount DESC
+            """
+            cursor.execute(sql1)
+            result1 = cursor.fetchall()
+            
+            # 查询第二个时期的大类和小类
+            sql2 = f"""
+                SELECT 
+                    category_major,
+                    category_minor,
+                    SUM(amount) as total_amount,
+                    COUNT(*) as count
+                FROM bill_records
+                WHERE transaction_time IS NOT NULL 
+                    AND category_major IS NOT NULL 
+                    AND category_major != ''
+                    AND {period2_condition}
+                GROUP BY category_major, category_minor
+                ORDER BY category_major, total_amount DESC
+            """
+            cursor.execute(sql2)
+            result2 = cursor.fetchall()
+            
+        # 组织数据结构
+        def organize_data(results):
+            data = {}
+            for row in results:
+                major = row['category_major']
+                minor = row['category_minor'] or '未分类'
+                amount = float(row['total_amount'])
+                
+                if major not in data:
+                    data[major] = {'total': 0, 'items': []}
+                data[major]['total'] += amount
+                data[major]['items'].append({
+                    'minor': minor,
+                    'amount': amount,
+                    'count': row['count']
+                })
+            return data
+        
+        return jsonify({
+            'period1': organize_data(result1),
+            'period2': organize_data(result2)
+        })
+    finally:
+        connection.close()
+
+@app.route('/api/compare/daily-trend', methods=['POST'])
+def compare_daily_trend():
+    """时间对比 - 日收支趋势"""
+    data = request.get_json()
+    period1 = data.get('period1')
+    period2 = data.get('period2')
+    
+    logger.info(f"日趋势对比请求: period1={period1}, period2={period2}")
+    
+    connection = get_db_connection()
+    try:
+        with connection.cursor() as cursor:
+            # 判断是年份还是月份
+            if '-' in period1:
+                # 月份格式，按日统计
+                sql1 = f"""
+                    SELECT 
+                        DAY(transaction_time) as day,
+                        SUM(amount) as total_amount
+                    FROM bill_records
+                    WHERE DATE_FORMAT(transaction_time, '%Y-%m') = '{period1}'
+                    GROUP BY DAY(transaction_time)
+                    ORDER BY day
+                """
+                sql2 = f"""
+                    SELECT 
+                        DAY(transaction_time) as day,
+                        SUM(amount) as total_amount
+                    FROM bill_records
+                    WHERE DATE_FORMAT(transaction_time, '%Y-%m') = '{period2}'
+                    GROUP BY DAY(transaction_time)
+                    ORDER BY day
+                """
+            else:
+                # 年份格式，按月统计
+                sql1 = f"""
+                    SELECT 
+                        MONTH(transaction_time) as day,
+                        SUM(amount) as total_amount
+                    FROM bill_records
+                    WHERE YEAR(transaction_time) = {period1}
+                    GROUP BY MONTH(transaction_time)
+                    ORDER BY day
+                """
+                sql2 = f"""
+                    SELECT 
+                        MONTH(transaction_time) as day,
+                        SUM(amount) as total_amount
+                    FROM bill_records
+                    WHERE YEAR(transaction_time) = {period2}
+                    GROUP BY MONTH(transaction_time)
+                    ORDER BY day
+                """
+            
+            cursor.execute(sql1)
+            result1 = cursor.fetchall()
+            
+            cursor.execute(sql2)
+            result2 = cursor.fetchall()
+            
+        return jsonify({
+            'period1': [{'day': r['day'], 'amount': float(r['total_amount'])} for r in result1],
+            'period2': [{'day': r['day'], 'amount': float(r['total_amount'])} for r in result2]
+        })
+    finally:
+        connection.close()
+
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)

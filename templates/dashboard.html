@@ -184,6 +184,116 @@
     .result-change.negative {
         color: #28a745;
     }
+    
+    .category-comparison {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        margin-top: 30px;
+    }
+    
+    .period-column {
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .period-header {
+        font-size: 1.3em;
+        font-weight: bold;
+        color: #667eea;
+        margin-bottom: 20px;
+        text-align: center;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #e0e0e0;
+    }
+    
+    .category-item {
+        margin-bottom: 15px;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+    
+    .category-major {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        background: #f8f9fa;
+        cursor: pointer;
+        transition: background 0.3s;
+    }
+    
+    .category-major:hover {
+        background: #e9ecef;
+    }
+    
+    .category-major-name {
+        font-weight: bold;
+        font-size: 1.1em;
+        color: #333;
+    }
+    
+    .category-major-amount {
+        font-size: 1.2em;
+        font-weight: bold;
+        color: #667eea;
+    }
+    
+    .category-major-percent {
+        font-size: 0.9em;
+        color: #666;
+        margin-left: 10px;
+    }
+    
+    .category-minor-list {
+        display: none;
+        padding: 10px 15px;
+        background: white;
+    }
+    
+    .category-minor-list.expanded {
+        display: block;
+    }
+    
+    .category-minor-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    
+    .category-minor-item:last-child {
+        border-bottom: none;
+    }
+    
+    .category-minor-name {
+        color: #666;
+        padding-left: 20px;
+    }
+    
+    .category-minor-amount {
+        color: #333;
+        font-weight: 500;
+    }
+    
+    .trend-chart-container {
+        margin-top: 30px;
+        background: white;
+        padding: 20px;
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .trend-chart-title {
+        font-size: 1.3em;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 15px;
+        text-align: center;
+    }
 </style>
 {% endblock %}
 
@@ -243,6 +353,29 @@
         </div>
         
         <div id="comparisonResult"></div>
+        
+        <!-- 大类小类对比 -->
+        <div id="categoryComparison" style="display: none;">
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">支出类别对比</h3>
+            <div class="category-comparison">
+                <div class="period-column">
+                    <div class="period-header" id="period1Header"></div>
+                    <div id="period1Categories"></div>
+                </div>
+                <div class="period-column">
+                    <div class="period-header" id="period2Header"></div>
+                    <div id="period2Categories"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 日趋势对比 -->
+        <div id="trendComparison" style="display: none;">
+            <div class="trend-chart-container">
+                <div class="trend-chart-title">收支趋势对比</div>
+                <div id="trendChart" class="chart"></div>
+            </div>
+        </div>
     </div>
     
     <!-- 标签页2: 时间线趋势 -->
@@ -401,6 +534,7 @@
         }
         
         try {
+            // 基础对比
             const response = await fetch('/api/compare', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -415,6 +549,33 @@
             
             const result = await response.json();
             displayComparisonResult(result, period1, period2, compareType);
+            
+            // 类别对比
+            const categoryResponse = await fetch('/api/compare/categories', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    period1: period1,
+                    period2: period2
+                })
+            });
+            
+            const categoryResult = await categoryResponse.json();
+            displayCategoryComparison(categoryResult, period1, period2);
+            
+            // 日趋势对比
+            const trendResponse = await fetch('/api/compare/daily-trend', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    period1: period1,
+                    period2: period2
+                })
+            });
+            
+            const trendResult = await trendResponse.json();
+            displayTrendComparison(trendResult, period1, period2);
+            
         } catch (error) {
             alert('对比失败: ' + error.message);
         }
@@ -538,6 +699,157 @@
         };
         
         Plotly.newPlot('accountChart', [trace], layout, {responsive: true});
+    }
+    
+    function displayCategoryComparison(data, period1, period2) {
+        document.getElementById('categoryComparison').style.display = 'block';
+        document.getElementById('period1Header').textContent = period1;
+        document.getElementById('period2Header').textContent = period2;
+        
+        // 渲染第一个时期
+        renderCategoryColumn('period1Categories', data.period1);
+        
+        // 渲染第二个时期
+        renderCategoryColumn('period2Categories', data.period2);
+    }
+    
+    function renderCategoryColumn(containerId, categoryData) {
+        const container = document.getElementById(containerId);
+        
+        // 计算总金额用于百分比
+        let totalAmount = 0;
+        for (let major in categoryData) {
+            totalAmount += categoryData[major].total;
+        }
+        
+        // 按金额排序
+        const sortedCategories = Object.entries(categoryData).sort((a, b) => b[1].total - a[1].total);
+        
+        let html = '';
+        sortedCategories.forEach(([major, data]) => {
+            const percent = totalAmount > 0 ? (data.total / totalAmount * 100).toFixed(1) : 0;
+            const itemId = `${containerId}_${major.replace(/\s/g, '_')}`;
+            
+            html += `
+                <div class="category-item">
+                    <div class="category-major" onclick="toggleMinorList('${itemId}')">
+                        <div>
+                            <span class="category-major-name">${major}</span>
+                            <span class="category-major-percent">${percent}%</span>
+                        </div>
+                        <div class="category-major-amount">¥${data.total.toFixed(2)}</div>
+                    </div>
+                    <div id="${itemId}" class="category-minor-list">
+            `;
+            
+            // 小类按金额排序
+            data.items.sort((a, b) => b.amount - a.amount);
+            
+            data.items.forEach(item => {
+                html += `
+                    <div class="category-minor-item">
+                        <span class="category-minor-name">${item.minor}</span>
+                        <span class="category-minor-amount">¥${item.amount.toFixed(2)}</span>
+                    </div>
+                `;
+            });
+            
+            html += `
+                    </div>
+                </div>
+            `;
+        });
+        
+        container.innerHTML = html;
+    }
+    
+    function toggleMinorList(itemId) {
+        const element = document.getElementById(itemId);
+        element.classList.toggle('expanded');
+    }
+    
+    function displayTrendComparison(data, period1, period2) {
+        document.getElementById('trendComparison').style.display = 'block';
+        
+        // 准备数据
+        const period1Data = data.period1;
+        const period2Data = data.period2;
+        
+        // 创建完整的日期数组（1-31）
+        const maxDay = Math.max(
+            period1Data.length > 0 ? Math.max(...period1Data.map(d => d.day)) : 0,
+            period2Data.length > 0 ? Math.max(...period2Data.map(d => d.day)) : 0,
+            31
+        );
+        
+        const days = Array.from({length: maxDay}, (_, i) => i + 1);
+        
+        // 填充数据，缺失的日期用null表示
+        function fillData(dataArray) {
+            const dataMap = {};
+            dataArray.forEach(item => {
+                dataMap[item.day] = item.amount;
+            });
+            
+            let lastValue = null;
+            return days.map(day => {
+                if (dataMap[day] !== undefined) {
+                    lastValue = dataMap[day];
+                    return lastValue;
+                } else if (lastValue !== null && day > Math.max(...dataArray.map(d => d.day))) {
+                    // 如果超过了该月的最后一天，用最后一天的值横盘
+                    return lastValue;
+                } else {
+                    return null;
+                }
+            });
+        }
+        
+        const period1Values = fillData(period1Data);
+        const period2Values = fillData(period2Data);
+        
+        // 绘制图表
+        const trace1 = {
+            x: days,
+            y: period1Values,
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: period1,
+            line: { color: '#667eea', width: 2 },
+            marker: { size: 5 },
+            connectgaps: false
+        };
+        
+        const trace2 = {
+            x: days,
+            y: period2Values,
+            type: 'scatter',
+            mode: 'lines+markers',
+            name: period2,
+            line: { color: '#f56565', width: 2 },
+            marker: { size: 5 },
+            connectgaps: false
+        };
+        
+        const layout = {
+            xaxis: { 
+                title: '日期',
+                tickmode: 'linear',
+                tick0: 1,
+                dtick: 1
+            },
+            yaxis: { title: '支出金额 (元)' },
+            hovermode: 'x unified',
+            showlegend: true,
+            legend: {
+                x: 0.5,
+                y: 1.1,
+                xanchor: 'center',
+                orientation: 'h'
+            }
+        };
+        
+        Plotly.newPlot('trendChart', [trace1, trace2], layout, {responsive: true});
     }
     
     // 页面加载时获取数据
