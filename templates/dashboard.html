@@ -463,8 +463,23 @@
             const response = await fetch('/api/kline?granularity=' + granularity);
             const data = await response.json();
             
+            // 格式化日期显示
+            let formattedDates = data.map(item => {
+                const date = item.date;
+                if (granularity === 'month') {
+                    // 按月显示：2020-01
+                    return date;
+                } else if (granularity === '5day') {
+                    // 按5日显示：2020-01-01
+                    return date;
+                } else {
+                    // 按天显示：2020-01-01
+                    return date;
+                }
+            });
+            
             const trace = {
-                x: data.map(item => item.date),
+                x: formattedDates,
                 y: data.map(item => parseFloat(item.total_amount)),
                 type: 'scatter',
                 mode: 'lines+markers',
@@ -476,7 +491,10 @@
             };
             
             const layout = {
-                xaxis: { title: '日期' },
+                xaxis: { 
+                    title: '日期',
+                    tickformat: granularity === 'month' ? '%Y-%m' : '%Y-%m-%d'
+                },
                 yaxis: { title: '支出金额 (元)' },
                 hovermode: 'closest'
             };
