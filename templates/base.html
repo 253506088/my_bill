@@ -83,8 +83,8 @@
         <h1>{% block page_title %}个人账单管理系统{% endblock %}</h1>
         
         <div class="nav">
-            <a href="{{ url_for('index') }}">上传账单</a>
-            <a href="{{ url_for('dashboard') }}">数据分析</a>
+            <a href="{{ url_for('index') }}">数据分析</a>
+            <a href="{{ url_for('upload_page') }}">上传账单</a>
         </div>
         
         {% with messages = get_flashed_messages(with_categories=true) %}

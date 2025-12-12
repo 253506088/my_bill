@@ -286,14 +286,34 @@
         document.getElementById('period1Header').textContent = period1;
         document.getElementById('period2Header').textContent = period2;
         
-        // 渲染第一个时期
-        renderCategoryColumn('period1Categories', data.period1);
+        // 获取所有大类的并集，并按总金额排序
+        const allMajors = new Set([...Object.keys(data.period1), ...Object.keys(data.period2)]);
         
-        // 渲染第二个时期
-        renderCategoryColumn('period2Categories', data.period2);
+        // 计算每个大类在两个时期的总金额，用于排序
+        const majorTotals = {};
+        allMajors.forEach(major => {
+            const total1 = data.period1[major] ? data.period1[major].total : 0;
+            const total2 = data.period2[major] ? data.period2[major].total : 0;
+            majorTotals[major] = total1 + total2;
+        });
+        
+        // 按总金额排序
+        const sortedMajors = Array.from(allMajors).sort((a, b) => majorTotals[b] - majorTotals[a]);
+        
+        // 获取所有小类的并集（用于对齐）
+        const allMinorsByMajor = {};
+        sortedMajors.forEach(major => {
+            const minors1 = data.period1[major] ? data.period1[major].items.map(item => item.minor) : [];
+            const minors2 = data.period2[major] ? data.period2[major].items.map(item => item.minor) : [];
+            allMinorsByMajor[major] = [...new Set([...minors1, ...minors2])];
+        });
+        
+        // 渲染两列
+        renderAlignedCategoryColumn('period1Categories', data.period1, sortedMajors, allMinorsByMajor, data.period2);
+        renderAlignedCategoryColumn('period2Categories', data.period2, sortedMajors, allMinorsByMajor, data.period1);
     }
     
-    function renderCategoryColumn(containerId, categoryData) {
+    function renderAlignedCategoryColumn(containerId, categoryData, sortedMajors, allMinorsByMajor, otherPeriodData) {
         const container = document.getElementById(containerId);
         
         // 计算总金额用于百分比
@@ -302,42 +322,86 @@
             totalAmount += categoryData[major].total;
         }
         
-        // 按金额排序
-        const sortedCategories = Object.entries(categoryData).sort((a, b) => b[1].total - a[1].total);
-        
         let html = '';
-        sortedCategories.forEach(([major, data]) => {
-            const percent = totalAmount > 0 ? (data.total / totalAmount * 100).toFixed(1) : 0;
-            const itemId = `${containerId}_${major.replace(/\s/g, '_')}`;
+        sortedMajors.forEach(major => {
+            const data = categoryData[major];
             
-            html += `
-                <div class="category-item">
-                    <div class="category-major" onclick="toggleMinorList('${itemId}')">
-                        <div>
-                            <span class="category-major-name">${major}</span>
-                            <span class="category-major-percent">${percent}%</span>
-                        </div>
-                        <div class="category-major-amount">¥${data.total.toFixed(2)}</div>
-                    </div>
-                    <div id="${itemId}" class="category-minor-list">
-            `;
-            
-            // 小类按金额排序
-            data.items.sort((a, b) => b.amount - a.amount);
-            
-            data.items.forEach(item => {
+            if (data) {
+                // 该时期有这个大类
+                const percent = totalAmount > 0 ? (data.total / totalAmount * 100).toFixed(1) : 0;
+                const itemId = `${containerId}_${major.replace(/\s/g, '_')}`;
+                
                 html += `
-                    <div class="category-minor-item">
-                        <span class="category-minor-name">${item.minor}</span>
-                        <span class="category-minor-amount">¥${item.amount.toFixed(2)}</span>
+                    <div class="category-item">
+                        <div class="category-major" onclick="toggleMinorList('${itemId}')">
+                            <div>
+                                <span class="category-major-name">${major}</span>
+                                <span class="category-major-percent">${percent}%</span>
+                            </div>
+                            <div class="category-major-amount">¥${data.total.toFixed(2)}</div>
+                        </div>
+                        <div id="${itemId}" class="category-minor-list">
+                `;
+                
+                // 创建小类数据映射
+                const minorMap = {};
+                data.items.forEach(item => {
+                    minorMap[item.minor] = item;
+                });
+                
+                // 按照并集顺序显示小类，并标记是否在另一时期存在
+                const allMinors = allMinorsByMajor[major];
+                allMinors.forEach(minorName => {
+                    const item = minorMap[minorName];
+                    
+                    // 检查另一时期是否也有这个小类
+                    const existsInOther = otherPeriodData[major] && 
+                        otherPeriodData[major].items.some(i => i.minor === minorName);
+                    
+                    if (item) {
+                        // 该时期有这个小类
+                        const highlightClass = existsInOther ? 'minor-both' : 'minor-single';
+                        
+                        html += `
+                            <div class="category-minor-item ${highlightClass}">
+                                <span class="category-minor-name">${item.minor}</span>
+                                <span class="category-minor-amount">¥${item.amount.toFixed(2)}</span>
+                            </div>
+                        `;
+                    } else {
+                        // 该时期没有这个小类，显示占位符
+                        html += `
+                            <div class="category-minor-item minor-placeholder">
+                                <span class="category-minor-name" style="color: #ccc;">${minorName}</span>
+                                <span class="category-minor-amount" style="color: #ccc;">¥0.00</span>
+                            </div>
+                        `;
+                    }
+                });
+                
+                html += `
+                        </div>
                     </div>
                 `;
-            });
-            
-            html += `
+            } else {
+                // 该时期没有这个大类，显示占位符
+                const itemId = `${containerId}_${major.replace(/\s/g, '_')}`;
+                html += `
+                    <div class="category-item category-placeholder">
+                        <div class="category-major" onclick="toggleMinorList('${itemId}')">
+                            <div>
+                                <span class="category-major-name" style="color: #ccc;">${major}</span>
+                            </div>
+                            <div class="category-major-amount" style="color: #ccc;">¥0.00</div>
+                        </div>
+                        <div id="${itemId}" class="category-minor-list">
+                            <div class="category-minor-item" style="color: #ccc;">
+                                <span class="category-minor-name">无数据</span>
+                            </div>
+                        </div>
                     </div>
-                </div>
-            `;
+                `;
+            }
         });
         
         container.innerHTML = html;

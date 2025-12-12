@@ -26,8 +26,8 @@ def allowed_file(filename):
 
 @app.route('/')
 def index():
-    """首页 - 上传Excel"""
-    return render_template('upload.html')
+    """首页 - 数据分析"""
+    return render_template('dashboard.html')
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
@@ -72,6 +72,11 @@ def upload_file():
 def dashboard():
     """数据展示页面"""
     return render_template('dashboard.html')
+
+@app.route('/upload-page')
+def upload_page():
+    """上传页面"""
+    return render_template('upload.html')
 
 @app.route('/api/statistics')
 def get_statistics():
